@@ -1,20 +1,18 @@
 ### See: devdocs/lib/docs/scrapers/go.rb
+FROM golang:alpine AS builder
+
+RUN go install golang.org/x/tools/cmd/godoc@latest
+
+# Stage 2: Minimal runtime image
 FROM alpine:latest
 
-RUN apk add --no-cache curl tar
+# Copy the compiled godoc binary and the Go standard library (needed by godoc to serve stdlib docs)
+COPY --from=builder /go/bin/godoc /usr/local/bin/godoc
+COPY --from=builder /usr/local/go /usr/local/go
 
-WORKDIR /root
-
-RUN curl -LO https://go.dev/dl/go1.26.0.linux-amd64.tar.gz \
-    && tar xf go1.26.0.linux-amd64.tar.gz
-
-ENV PATH="/root/go/bin:/root/go/bin:/root/go/bin:${PATH}"
-ENV GOROOT=/root/go
-ENV GOPATH=/root/gopath
-
-RUN mkdir -p "${GOPATH}" \
-    && /root/go/bin/go install golang.org/x/tools/cmd/godoc@latest
+ENV GOROOT=/usr/local/go
+ENV PATH="/usr/local/go/bin:${PATH}"
 
 EXPOSE 6060
 
-CMD ["/root/gopath/bin/godoc", "-http", "0.0.0.0:6060", "-v"]
+CMD ["godoc", "-http=0.0.0.0:6060", "-v"]
