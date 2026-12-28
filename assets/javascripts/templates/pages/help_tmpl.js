@@ -1,9 +1,15 @@
-app.templates.helpPage = function () {
+// @ts-check
+
+import { app } from "../../app/app.js";
+import { config } from "../../app/config.js";
+import { $ } from "../../lib/util.js";
+
+export const helpPage = function () {
   const ctrlKey = $.isMac() ? "cmd" : "ctrl";
   const navKey = $.isMac() ? "cmd" : "alt";
   const arrowScroll = app.settings.get("arrowScroll");
 
-  const aliases = Object.entries(app.config.docs_aliases);
+  const aliases = Object.entries(config.docs_aliases);
   const middle = Math.ceil(aliases.length / 2);
   const aliases_one = aliases.slice(0, middle);
   const aliases_two = aliases.slice(middle);
@@ -82,8 +88,15 @@ app.templates.helpPage = function () {
     <code class="_shortcut-code">${ctrlKey} + enter</code>
   <dd class="_shortcuts-dd">Open selection in a new tab
   <dt class="_shortcuts-dt">
+    <code class="_shortcut-code">${ctrlKey} + shift + &darr;</code>
+    <code class="_shortcut-code">${ctrlKey} + shift + &uarr;</code>
+  <dd class="_shortcuts-dd">Move selection and open it
+  <dt class="_shortcuts-dt">
     <code class="_shortcut-code">alt + r</code>
   <dd class="_shortcuts-dd">Reveal current page in sidebar
+  <dt class="_shortcuts-dt">
+    <code class="_shortcut-code">alt + /</code>
+  <dd class="_shortcuts-dd">Show search results again
 </dl>
 <h3 class="_shortcuts-title">Browsing</h3>
 <dl class="_shortcuts-dl">

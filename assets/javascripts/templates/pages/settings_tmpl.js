@@ -1,3 +1,14 @@
+// @ts-check
+
+import { $ } from "../../lib/util.js";
+
+/**
+ * One radio button in the theme picker.
+ *
+ * @param {{ label: string, value: string }} option
+ * @param {Record<string, unknown>} settings The user's current preferences.
+ * @returns {string}
+ */
 const themeOption = ({ label, value }, settings) => `\
 <label class="_settings-label _theme-label">
   <input type="radio" name="theme" value="${value}"${
@@ -7,7 +18,11 @@ const themeOption = ({ label, value }, settings) => `\
 </label>\
 `;
 
-app.templates.settingsPage = (settings) => `\
+/**
+ * @param {Record<string, unknown>} settings The user's current preferences.
+ * @returns {string}
+ */
+export const settingsPage = (settings) => `\
 <h1 class="_lined-heading">Preferences</h1>
 
 <div class="_settings-fieldset">
@@ -30,6 +45,23 @@ app.templates.settingsPage = (settings) => `\
 </div>
 
 <div class="_settings-fieldset">
+  <h2 class="_settings-legend">Fonts:</h2>
+  <div class="_settings-inputs">
+    <label class="_settings-label">
+      <input type="text" form="settings" name="baseFont" placeholder="system-ui, sans-serif" value="${$.escape(
+        String(settings.baseFont || ""),
+      )}"> Text font
+    </label>
+    <label class="_settings-label">
+      <input type="text" form="settings" name="monoFont" placeholder="ui-monospace, monospace" value="${$.escape(
+        String(settings.monoFont || ""),
+      )}"> Code font
+      <small>Any font installed on your device, as a CSS font-family list. Leave empty for the default.</small>
+    </label>
+  </div>
+</div>
+
+<div class="_settings-fieldset">
   <h2 class="_settings-legend">General:</h2>
 
   <div class="_settings-inputs">
@@ -43,6 +75,11 @@ app.templates.settingsPage = (settings) => `\
         settings["_text-justify-hyphenate"] ? " checked" : ""
       }>Enable justified layout and automatic hyphenation
     </label>
+    <label class="_settings-label">
+      <input type="checkbox" form="settings" name="layout" value="_toc-hidden"${
+        settings["_toc-hidden"] ? " checked" : ""
+      }>Hide the table of contents on long pages
+    </label>
     <label class="_settings-label _hide-on-mobile">
       <input type="checkbox" form="settings" name="layout" value="_sidebar-hidden"${
         settings["_sidebar-hidden"] ? " checked" : ""
@@ -55,10 +92,10 @@ app.templates.settingsPage = (settings) => `\
       }>Disable autofocus of search input
     </label>
     <label class="_settings-label">
-      <input type="checkbox" form="settings" name="autoInstall" value="_auto-install"${
-        settings.autoInstall ? " checked" : ""
-      }>Automatically download documentation for offline use
-      <small>Only enable this when bandwidth isn't a concern to you.</small>
+      <input type="checkbox" form="settings" name="autoLatestVersion" value="_auto-latest-version"${
+        settings.autoLatestVersion ? " checked" : ""
+      }>Automatically switch to the latest version of a documentation
+      <small>With this checked, enabling e.g. CMake 3.9 switches to CMake 3.10 once it becomes available.</small>
     </label>
     <label class="_settings-label _hide-in-development">
       <input type="checkbox" form="settings" name="analyticsConsent"${
@@ -71,6 +108,12 @@ app.templates.settingsPage = (settings) => `\
         settings.noDocSpecificIcon ? " checked" : ""
       }>Disable Language-specific Doc Favicons
       <small>With this checked, we will display the default DevDocs icon for all pages.</small>
+    </label>
+    <label class="_settings-label">
+      <input type="number" step="1" form="settings" name="listPageSize" min="0" value="${
+        settings.listPageSize
+      }"> Number of entries shown in the sidebar before &ldquo;Show more&hellip;&rdquo;
+      <small>0 shows all entries.</small>
     </label>
   </div>
 </div>
@@ -105,6 +148,19 @@ app.templates.settingsPage = (settings) => `\
         settings.spaceTimeout
       }"> Delay until you can scroll by pressing space
       <small>Time in seconds</small>
+    </label>
+  </div>
+</div>
+
+<div class="_settings-fieldset">
+  <h2 class="_settings-legend">Custom CSS:</h2>
+
+  <div class="_settings-inputs">
+    <label class="_settings-label">
+      <textarea form="settings" name="customCss" class="_settings-css" rows="6" spellcheck="false" placeholder="._content { font-size: 1.125em; }">${$.escape(
+        String(settings.customCss || ""),
+      )}</textarea>
+      <small>Applied on top of DevDocs' own styles.</small>
     </label>
   </div>
 </div>

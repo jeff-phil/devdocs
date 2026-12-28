@@ -2,7 +2,7 @@ module Docs
   class Polars < UrlScraper
     self.name = 'Polars'
     self.type = 'sphinx'
-    self.release = '1.41.0'
+    self.release = '2.2.0'
     self.base_url = 'https://docs.pola.rs/api/python/stable/reference/'
     self.root_path = 'index.html'
     self.links = {
@@ -10,7 +10,7 @@ module Docs
       code: 'https://github.com/pola-rs/polars'
     }
 
-    html_filters.push 'polars/entries', 'sphinx/clean_html', 'polars/clean_html'
+    html_filters.push 'math', 'polars/entries', 'sphinx/clean_html', 'polars/clean_html'
 
     # pydata-sphinx-theme keeps the page content in the article body.
     options[:container] = 'article.bd-article'
@@ -24,11 +24,11 @@ module Docs
       Licensed under the MIT License.
     HTML
 
-    # Polars tags both Rust (rs-*) and Python (py-*) releases in the same repo.
-    # The tags API only lists recent Rust ones, but the latest GitHub release is
-    # always the Python one, so use that and drop the py- prefix.
+    # Polars tags both Rust (rs-*) and Python (py-*) releases in the same repo,
+    # and the latest release is whichever of the two was published last, so pick
+    # the most recent py-* one.
     def get_latest_version(opts)
-      get_latest_github_release('pola-rs', 'polars', opts).sub(/\Apy-/, '')
+      get_latest_github_release('pola-rs', 'polars', opts, pattern: /\Apy-(.+)\z/)
     end
 
     private

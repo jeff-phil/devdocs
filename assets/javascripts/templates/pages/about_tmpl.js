@@ -1,4 +1,8 @@
-app.templates.aboutPage = function () {
+// @ts-check
+
+import { app } from "../../app/app.js";
+
+export const aboutPage = function () {
   let doc;
   const all_docs = app.docs.all().concat(...(app.disabledDocs.all() || []));
   // de-duplicate docs by doc.name
@@ -25,7 +29,6 @@ app.templates.aboutPage = function () {
 <p>DevDocs is free and <a href="https://github.com/freeCodeCamp/devdocs">open source</a>. It was created by <a href="https://thibaut.me">Thibaut Courouble</a> and is operated by <a href="https://www.freecodecamp.org/">freeCodeCamp</a>.
 <p>To keep up-to-date with the latest news:
 <ul>
-  <li>Follow <a href="https://twitter.com/DevDocs">@DevDocs</a> on Twitter
   <li>Watch the repository on <a href="https://github.com/freeCodeCamp/devdocs/subscription">GitHub</a> <iframe class="_github-btn" src="https://ghbtns.com/github-btn.html?user=freeCodeCamp&repo=devdocs&type=watch&count=true" allowtransparency="true" frameborder="0" scrolling="0" width="100" height="20" tabindex="-1"></iframe>
   <li>Join the <a href="https://discord.gg/PRyKn3Vbay">Discord</a> chat room
 </ul>
@@ -88,7 +91,7 @@ app.templates.aboutPage = function () {
   <li>We do not collect personal information through the app.
   <li>We use Google Analytics and Gauges to collect anonymous traffic information if you have given consent to this. You can change your decision in the <a href="/settings">settings</a>.
   <li>We use Sentry to collect crash data and improve the app.
-  <li>The app uses cookies to store user preferences.
+  <li>The app uses local storage to store user preferences.
   <li>By using the app, you signify your acceptance of this policy. If you do not agree to this policy, please do not use the app.
   <li>If you have any questions regarding privacy, please email <a href="mailto:privacy@freecodecamp.org">privacy@freecodecamp.org</a>.
 </ul>\

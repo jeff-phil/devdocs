@@ -1,30 +1,22 @@
 module Docs
-  class Javascript < Mdn
-    prepend FixInternalUrlsBehavior
-    prepend FixRedirectionsBehavior
-
-    # release = '2026-05-26'
+  class Javascript < MdnGit
+    # release = '2026-12-23'
     self.name = 'JavaScript'
     self.base_url = 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference'
+    self.content_path = 'web/javascript/reference'
+    self.slug_prefix = 'Web/JavaScript/Reference'
     self.links = {
       home: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript',
       code: 'https://github.com/mdn/content/tree/main/files/en-us/web/javascript'
     }
 
-    html_filters.push 'javascript/clean_html', 'javascript/entries'
+    html_filters.push 'javascript/entries'
 
     options[:root_title] = 'JavaScript'
 
-    # Duplicates
-    options[:skip] = %w(
-      /Global_Objects
-      /Operators
-      /Statements)
-
-    options[:skip_patterns] = [
-      /contributors.txt/,
-      /Deprecated_and_obsolete_features/
-    ]
+    # Pages that repeat what their subpages or the reference index already say.
+    options[:skip] = %w(/Global_Objects /Operators /Statements)
+    options[:skip_patterns] = [/Deprecated_and_obsolete_features/]
 
     options[:fix_urls] = ->(url) do
       url.sub! '%2A', '*'

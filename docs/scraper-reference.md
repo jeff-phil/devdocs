@@ -85,9 +85,9 @@ Configuration is done via class attributes and divided into three main categorie
 
 Each scraper has two [filter](https://github.com/freeCodeCamp/devdocs/blob/main/lib/docs/core/filter.rb) [stacks](https://github.com/freeCodeCamp/devdocs/blob/main/lib/docs/core/filter_stack.rb): `html_filters` and `text_filters`. They are combined into a pipeline (using the [HTML::Pipeline](https://github.com/jch/html-pipeline) library) which causes each filter to hand its output to the next filter's input.
 
-HTML filters are executed first and manipulate a parsed version of the document (a [Nokogiri](http://nokogiri.org/Nokogiri/XML/Node.html) node object), whereas text filters manipulate the document as a string. This separation avoids parsing the document multiple times.
+HTML filters are executed first and manipulate a parsed version of the document (a [Nokogiri](https://nokogiri.org/rdoc/Nokogiri/XML/Node.html) node object), whereas text filters manipulate the document as a string. This separation avoids parsing the document multiple times.
 
-Filter stacks are like sorted sets. They can modified using the following methods:
+Filter stacks are like sorted sets. They can be modified using the following methods:
 
 ```ruby
 push(*names)                 # append one or more filters at the end
@@ -109,6 +109,7 @@ Default `html_filters`:
 
 Default `text_filters`:
 
+* [`ImagesFilter`](https://github.com/freeCodeCamp/devdocs/blob/main/lib/docs/filters/core/images.rb) — downloads and inlines images as data URIs, optimizing them and re-encoding PNGs and GIFs as lossless WebP and JPEGs as lossy WebP
 * [`InnerHtmlFilter`](https://github.com/freeCodeCamp/devdocs/blob/main/lib/docs/filters/core/inner_html.rb) — converts the document to a string
 * [`CleanTextFilter`](https://github.com/freeCodeCamp/devdocs/blob/main/lib/docs/filters/core/clean_text.rb) — removes empty nodes
 * [`AttributionFilter`](https://github.com/freeCodeCamp/devdocs/blob/main/lib/docs/filters/core/attribution.rb) — appends the license info and link to the original document
@@ -189,7 +190,7 @@ More information about how filters work is available on the [Filter Reference](.
 
 ### Processing responses before filters
 
-These methods are runned before filter stacks, and can directly process responses.
+These methods are run before filter stacks, and can directly process responses.
 
 * `process_response?(response)`
 
@@ -204,12 +205,40 @@ These methods are runned before filter stacks, and can directly process response
 
   Parse HTTP/File response, and convert to a Nokogiri document by default.
 
-  Overrides this method if you want to modified HTML source code before Nokogiri.
+  Overrides this method if you want to modify HTML source code before Nokogiri.
 It is useful to preserve whitespaces of code segments within non-pre blocks, because Nokogiri may delete them.
 
   Example: [lib/docs/scrapers/go.rb](../lib/docs/scrapers/go.rb)
 
 
+
+## Response cache
+
+`UrlScraper` stores every response it fetches in `tmp/cache/[slug]` and serves subsequent runs from there. Tweaking filters and running `thor docs:generate` again is therefore fast and doesn't put any load on the source site. (`FileScraper` doesn't need a cache, as it already reads from the local filesystem.)
+
+The cache never expires: `thor docs:generate` says when it reuses cached responses and since when they were fetched. Pass `--fresh` to fetch a doc's pages again, which is required to pick up changes made to the source site; `thor docs:clean` empties the caches of all scrapers. Only successful responses are stored, so timeouts, 404s and server errors are requested anew on the next run.
+
+Each response is stored in its own file, named after a hash of the request — changing a scraper's `params` or `headers` invalidates its cache. The files are JSON, in the entry schema of the [HTTP Archive (HAR) format](http://www.softwareishard.com/blog/har-12-spec/), so that it's easy to see what a scraper got back:
+
+```json
+{
+  "startedDateTime": "2026-08-15T11:05:10.430Z",
+  "time": 412,
+  "request": {
+    "method": "GET",
+    "url": "https://vite.dev/guide/",
+    "headers": [{ "name": "User-Agent", "value": "DevDocs" }]
+  },
+  "response": {
+    "status": 200,
+    "headers": [{ "name": "Content-Type", "value": "text/html; charset=utf-8" }],
+    "content": { "size": 57302, "mimeType": "text/html; charset=utf-8", "text": "<!doctype html>…" }
+  },
+  "_effectiveUrl": "https://vite.dev/guide/"
+}
+```
+
+(Fields irrelevant here are elided. Redirections are followed transparently, so an entry only holds the last response of a chain, and `_effectiveUrl` is the URL it ended up at.)
 
 ## Keeping scrapers up-to-date
 
@@ -249,14 +278,14 @@ To make life easier, there are a few utility methods that you can use in `get_la
   Example: [lib/docs/scrapers/jsdoc.rb](../lib/docs/scrapers/jsdoc.rb)
 * `get_github_tags(owner, repo, opts)`
 
-  Returns the list of tags on the given repository ([format](https://developer.github.com/v3/repos/#list-tags)).
+  Returns the list of tags on the given repository ([format](https://docs.github.com/en/rest/repos/repos#list-repository-tags)).
 
   Example: [lib/docs/scrapers/liquid.rb](../lib/docs/scrapers/liquid.rb)
 * `get_github_file_contents(owner, repo, path, opts)`
 
   Returns the contents of the requested file in the default branch of the given repository.
 
-  Example: [lib/docs/scrapers/minitest.rb](../lib/docs/scrapers/minitest.rb)
+  Example: [lib/docs/scrapers/rdoc/minitest.rb](../lib/docs/scrapers/rdoc/minitest.rb)
 * `get_latest_github_commit_date(owner, repo, opts)`
 
     Returns the date of the most recent commit in the default branch of the given repository.
@@ -269,3 +298,10 @@ To make life easier, there are a few utility methods that you can use in `get_la
   Returns the list of tags on the given repository ([format](https://docs.gitlab.com/ee/api/tags.html)).
 
   Example: [lib/docs/scrapers/gtk.rb](../lib/docs/scrapers/gtk.rb)
+
+### Codeberg methods
+* `get_codeberg_tags(owner, repo, opts)`
+
+  Returns the list of tags on the given repository ([format](https://codeberg.org/api/swagger#/repository/repoListTags)).
+
+  Example: [lib/docs/scrapers/zig.rb](../lib/docs/scrapers/zig.rb)

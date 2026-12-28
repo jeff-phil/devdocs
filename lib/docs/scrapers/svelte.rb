@@ -13,13 +13,27 @@ module Docs
 
     # https://github.com/sveltejs/svelte/blob/master/LICENSE.md
     options[:attribution] = <<-HTML
-      &copy; 2016–2026 Rich Harris and contributors<br>
+      &copy; 2016–2025 Rich Harris and contributors<br>
       Licensed under the MIT License.
     HTML
 
     self.base_url = 'https://svelte.dev/docs/svelte/'
     html_filters.push 'svelte/entries', 'svelte/clean_html'
 
-    self.release = '5.38.10'
+    version do
+      self.release = '5.63.0'
+    end
+
+    version '4' do
+      self.release = '4.2.1'
+    end
+
+    version '3' do
+      self.release = '3.55.0'
+    end
+
+    def get_latest_version(opts)
+      get_npm_version('svelte', opts)
+    end
   end
 end

@@ -3,7 +3,7 @@ module Docs
     self.name = 'scikit-image'
     self.slug = 'scikit_image'
     self.type = 'sphinx'
-    self.release = '0.25.0'
+    self.release = '0.26.0'
     v = self.release[/\d+\.\d+/]
     self.base_url = "https://scikit-image.org/docs/#{v}.x/"
     self.initial_paths = %w(/ /api/ /user_guide/)
@@ -12,7 +12,7 @@ module Docs
       code: 'https://github.com/scikit-image/scikit-image'
     }
 
-    html_filters.push 'scikit_image/entries', 'sphinx/clean_html'
+    html_filters.push 'math', 'scikit_image/entries', 'sphinx/clean_html'
 
     options[:container] = 'main article'
     options[:skip] = %w(api_changes.html)

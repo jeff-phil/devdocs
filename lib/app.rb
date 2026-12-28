@@ -1,18 +1,41 @@
 # frozen_string_literal: true
 
 require 'bundler/setup'
+require 'erb'
 Bundler.require :app
+
+# Redirects the requests that aren't encrypted and tells the browser to stay on
+# https afterwards. (This used to be the rack-ssl-enforcer gem, which hasn't
+# been updated since 2016.)
+class HttpsRedirect
+  HSTS = 'max-age=31536000; includeSubDomains'
+
+  def initialize(app)
+    @app = app
+  end
+
+  def call(env)
+    request = Rack::Request.new(env)
+
+    unless request.scheme == 'https'
+      return [301, {'location' => request.url.sub(/\Ahttp:/, 'https:'), 'content-type' => 'text/plain'}, []]
+    end
+
+    status, headers, body = @app.call(env)
+    headers['strict-transport-security'] = HSTS
+    [status, headers, body]
+  end
+end
 
 class App < Sinatra::Application
   Bundler.require environment
-  require 'sinatra/cookies'
   require 'tilt/erubi'
   require 'active_support/notifications'
 
   Rack::Mime::MIME_TYPES['.webapp'] = 'application/x-web-app-manifest+json'
 
   configure do
-    use Rack::SslEnforcer, only_environments: ['production', 'test'], hsts: true, force_secure_cookies: false
+    use HttpsRedirect if production? || test?
 
     set :sentry_dsn, ENV['SENTRY_DSN']
     set :protection, except: [:frame_options, :xss_header]
@@ -23,9 +46,20 @@ class App < Sinatra::Application
     set :assets_prefix, 'assets'
     set :assets_path, File.join(public_folder, assets_prefix)
     set :assets_manifest_path, File.join(assets_path, 'manifest.json')
-    set :assets_compile, %w(*.png docs.js docs.json application.js application.css application-dark.css)
+    # Every ES module in the app, by the logical path the import map keys on.
+    # The vendored libraries are concatenated into vendor.js, and unsupported.js
+    # guards the module graph from outside it, so neither is a module; the debug
+    # module is only served outside production.
+    set :js_modules, Dir.glob('**/*.js{,.erb}', base: root.join('assets', 'javascripts'))
+                        .reject { |path| path.start_with?('vendor/') ||
+                                         %w(vendor.js unsupported.js).include?(path) }
+                        .map { |path| path.delete_suffix('.erb') }
+                        .sort
+                        .freeze
 
-    require 'yajl/json_gem'
+    set :assets_compile, %w(sprites/docs.webp sprites/docs@2x.webp docs.json vendor.js unsupported.js application.css application-dark.css) + js_modules
+
+    require 'json'
     set :docs_prefix, 'docs'
     set :docs_origin, File.join('', docs_prefix)
     set :docs_path, File.join(public_folder, docs_prefix)
@@ -84,7 +118,10 @@ class App < Sinatra::Application
       urls: %w(/assets /docs/ /images /favicon.ico /robots.txt /opensearch.xml /mathml.css /manifest.json),
       header_rules: [
         [:all,              { 'Cache-Control' => 'no-cache, max-age=0'    }],
-        ['/assets',         { 'Cache-Control' => 'public, max-age=604800' }],
+        # Every asset under /assets is content-digested, so a URL's body never
+        # changes. The import map in the (uncached) HTML is what moves a client
+        # onto a new build, all of it at once.
+        ['/assets',         { 'Cache-Control' => 'public, max-age=31536000, immutable' }],
         ['/docs',           { 'Cache-Control' => 'public, max-age=86400'  }],
         ['/images',         { 'Cache-Control' => 'public, max-age=86400'  }],
         ['/favicon.ico',    { 'Cache-Control' => 'public, max-age=86400'  }],
@@ -131,35 +168,10 @@ class App < Sinatra::Application
   end
 
   helpers do
-    include Sinatra::Cookies
     include Sprockets::Helpers
-
-    def memoized_cookies
-      @memoized_cookies ||= cookies.to_hash
-    end
 
     def canonical_origin
       "https://#{request.host_with_port}"
-    end
-
-    def browser
-      @browser ||= Browser.new(request.user_agent)
-    end
-
-    def unsupported_browser?
-      browser.ie?
-    end
-
-    def docs
-      @docs ||= begin
-        cookie = memoized_cookies['docs']
-
-        if cookie.nil?
-          settings.default_docs
-        else
-          cookie.split('/')
-        end
-      end
     end
 
     def find_doc(slug)
@@ -171,21 +183,6 @@ class App < Sinatra::Application
       end
     end
 
-    def user_has_docs?(slug)
-      docs.include?(slug) || begin
-        slug = "#{slug}~"
-        docs.any? { |_slug| _slug.start_with?(slug) }
-      end
-    end
-
-    def doc_index_urls
-      docs.each_with_object [] do |slug, result|
-        if doc = settings.docs[slug]
-          result << File.join('', settings.docs_prefix, slug, 'index.json') + "?#{doc['mtime']}"
-        end
-      end
-    end
-
     def doc_index_page?
       @doc && (request.path == "/#{@doc['slug']}/" || request.path == "/#{@doc['slug_without_version']}/")
     end
@@ -194,14 +191,54 @@ class App < Sinatra::Application
       request.query_string.empty? ? nil : "?#{request.query_string}"
     end
 
+    # Every module the import map has to cover. The debug module is only
+    # served outside production, where it patches the boot in console timers.
+    def mapped_js_modules
+      @mapped_js_modules ||=
+        App.production? ? App.js_modules - ['debug.js'] : App.js_modules
+    end
+
+    # The modules the app itself pulls in. docs.js is its own entry because
+    # only the full app needs the catalog, and debug.js is its own entry
+    # because it has to run before the boot it wraps.
+    def page_js_modules
+      @page_js_modules ||= mapped_js_modules - ['debug.js', 'docs.js']
+    end
+
+    # Maps every module's source URL onto its content-digested one.
+    #
+    # The modules import each other by relative path. The browser resolves
+    # those against the importing module's own (digested) URL, which yields the
+    # undigested path, and then rewrites it through this map. That keeps the
+    # source free of digests while every response stays immutable.
+    #
+    # It also makes a deploy atomic: the map ships inside the HTML, which is
+    # never cached, so a client reads one build's map and fetches that build's
+    # modules. It can't end up with half of one build and half of another.
+    def import_map_json
+      imports = mapped_js_modules.to_h do |logical|
+        ["/#{App.assets_prefix}/#{logical}", javascript_path(logical)]
+      end
+      JSON.generate(imports: imports)
+    end
+
+    # Preloads the whole graph so the browser fetches it in parallel instead of
+    # discovering one level of imports per round trip.
+    # @param extra [Array<String>] Entries this page loads on top of the app's.
+    def module_preload_tags(*extra)
+      (page_js_modules + extra)
+        .map { |logical| %(<link rel="modulepreload" href="#{javascript_path(logical)}">) }
+        .join("\n")
+    end
+
     def service_worker_asset_urls
       @@service_worker_asset_urls ||= [
-        javascript_path('application'),
+        *mapped_js_modules.map { |logical| javascript_path(logical) },
+        javascript_path('vendor'),
+        javascript_path('unsupported'),
         stylesheet_path('application'),
-        image_path('sprites/docs.png'),
-        image_path('sprites/docs@2x.png'),
-        asset_path('docs.js'),
-        App.production? ? nil : javascript_path('debug'),
+        image_path('sprites/docs.webp'),
+        image_path('sprites/docs@2x.webp'),
       ].compact
     end
 
@@ -232,33 +269,6 @@ class App < Sinatra::Application
       end
     end
 
-    def redirect_via_js(path)
-      response.set_cookie :initial_path, value: path, expires: Time.now + 15, path: '/'
-      redirect '/', 302
-    end
-
-    def supports_js_redirection?
-      modern_browser?(browser) && !memoized_cookies.empty?
-    end
-
-    # https://github.com/fnando/browser#detecting-modern-browsers
-    # https://github.com/fnando/browser/blob/v2.6.1/lib/browser/browser.rb
-    # This restores the old browser gem `#modern?` functionality as it was in 2.6.1
-    # It's possible this isn't even really needed any longer, these versions are quite old now
-    def modern_browser?(browser)
-      [
-        browser.webkit?,
-        browser.firefox? && browser.version.to_i >= 17,
-        browser.ie? && browser.version.to_i >= 9 && !browser.compatibility_view?,
-        browser.edge? && !browser.compatibility_view?,
-        browser.opera? && browser.version.to_i >= 12,
-        browser.firefox? && browser.device.tablet? && browser.platform.android? && b.version.to_i >= 14
-      ].any?
-    end
-  end
-
-  before do
-    halt erb :unsupported if unsupported_browser?
   end
 
   OUT_HOST = 'out.devdocs.io'.freeze
@@ -277,7 +287,7 @@ class App < Sinatra::Application
   end
 
   get '/' do
-    return redirect "/#q=#{params[:q]}" if params[:q]
+    return redirect "/#q=#{ERB::Util.url_encode(params[:q])}" if params[:q]
     return redirect '/' unless request.query_string.empty?
     response.headers['Content-Security-Policy'] = settings.csp if settings.csp
     erb :index
@@ -285,16 +295,13 @@ class App < Sinatra::Application
 
   %w(settings offline about news help).each do |page|
     get "/#{page}" do
-      if supports_js_redirection?
-        redirect_via_js "/#{page}"
-      else
-        redirect "/#/#{page}", 302
-      end
+      response.headers['Content-Security-Policy'] = settings.csp if settings.csp
+      erb :index
     end
   end
 
   get '/search' do
-    redirect "/#q=#{params[:q]}"
+    redirect "/#q=#{ERB::Util.url_encode(params[:q])}"
   end
 
   get '/ping' do
@@ -424,8 +431,6 @@ class App < Sinatra::Application
       redirect "/#{doc}#{type}/#{query_string_for_redirection}"
     elsif rest.length > 1 && rest.end_with?('/')
       redirect "/#{doc}#{type}#{rest[0...-1]}#{query_string_for_redirection}"
-    elsif user_has_docs?(doc) && supports_js_redirection?
-      redirect_via_js(request.path)
     else
       response.headers['Content-Security-Policy'] = settings.csp if settings.csp
       erb :other

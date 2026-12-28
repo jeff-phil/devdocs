@@ -5,6 +5,10 @@ require 'active_support'
 require 'active_support/core_ext'
 I18n.enforce_available_locales = true
 
+# Ruby takes the encoding of the files it reads from the locale, and falls back
+# to US-ASCII when none is set (LANG), which drops the pages that aren't.
+Encoding.default_external = Encoding::UTF_8
+
 module Docs
   require 'docs/core/autoload_helper'
   extend AutoloadHelper
@@ -25,8 +29,15 @@ module Docs
   mattr_accessor :store_path
   self.store_path = File.expand_path '../public/docs', @@root_path
 
+  mattr_accessor :cache_path
+  self.cache_path = File.expand_path '../tmp/cache', @@root_path
+
   mattr_accessor :rescue_errors
   self.rescue_errors = false
+
+  # Number of processes used to parse the pages of a file scraper.
+  mattr_accessor :jobs
+  self.jobs = 1
 
   class DocNotFound < NameError; end
   class SetupError < StandardError; end
@@ -113,6 +124,7 @@ module Docs
       'angular' => 'ng',
       'angular.js' => 'ng',
       'backbone' => 'bb',
+      'cmake' => 'cm',
       'cpp' => 'c++',
       'coffeescript' => 'cs',
       'crystal' => 'cr',

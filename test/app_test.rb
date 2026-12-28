@@ -36,6 +36,10 @@ class AppTest < Minitest::Spec
       get '/search', q: 'foo'
       assert last_response.redirect?
       assert_equal 'https://example.org/#q=foo', last_response['Location']
+
+      get '/', q: 'python %s'
+      assert last_response.redirect?
+      assert_equal 'https://example.org/#q=python%20%25s', last_response['Location']
     end
 
     it "redirects without the query string" do
@@ -46,21 +50,11 @@ class AppTest < Minitest::Spec
   end
 
   describe "/[static-page]" do
-    it "redirects to /#/[static-page] by default" do
-      %w(offline about news help).each do |page|
+    it "renders the app shell directly" do
+      %w(settings offline about news help).each do |page|
         get "/#{page}", {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
-        assert last_response.redirect?
-        assert_equal "https://example.org/#/#{page}", last_response['Location']
-      end
-    end
-
-    it "redirects via JS cookie when a cookie exists" do
-      %w(offline about news help).each do |page|
-        set_cookie('foo=bar')
-        get "/#{page}", {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
-        assert last_response.redirect?
-        assert_equal 'https://example.org/', last_response['Location']
-        assert last_response['Set-Cookie'].start_with?("initial_path=%2F#{page}; path=/; expires=")
+        assert last_response.ok?
+        assert_nil last_response['Set-Cookie']
       end
     end
   end
@@ -74,45 +68,32 @@ class AppTest < Minitest::Spec
       get '/search', q: 'foo'
       assert last_response.redirect?
       assert_equal 'https://example.org/#q=foo', last_response['Location']
+
+      get '/search', q: 'python %s'
+      assert last_response.redirect?
+      assert_equal 'https://example.org/#q=python%20%25s', last_response['Location']
     end
   end
 
   describe "/[doc]" do
-    it "renders when the doc exists and isn't enabled" do
-      set_cookie('docs=html~5')
-      get '/html~4/', {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
+    it "renders when the doc exists" do
+      get '/html~5/', {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
       assert last_response.ok?
+      assert_nil last_response['Set-Cookie']
     end
 
-    it "renders when the doc exists, is a default doc, and all docs are enabled" do
-      set_cookie('docs=')
+    it "renders when the doc exists and has no versions" do
       get '/css/', {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
       assert last_response.ok?
     end
 
-    it "redirects via JS cookie when the doc exists and is enabled" do
-      set_cookie('docs=html~5')
-      get '/html~5/', {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
-      assert last_response.redirect?
-      assert_equal 'https://example.org/', last_response['Location']
-      assert last_response['Set-Cookie'].start_with?("initial_path=%2Fhtml%7E5%2F; path=/; expires=")
-    end
-
-    it "renders when the doc exists, has no version in the path, and isn't enabled" do
+    it "renders when the doc exists and has no version in the path" do
       get '/html/', {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
       assert last_response.ok?
+      assert_nil last_response['Set-Cookie']
     end
 
-    it "redirects via JS cookie when the doc exists, has no version in the path, and a version is enabled" do
-      set_cookie('docs=html~5')
-      get '/html/', {}, 'HTTP_USER_AGENT' => MODERN_BROWSER
-      assert last_response.redirect?
-      assert_equal 'https://example.org/', last_response['Location']
-      assert last_response['Set-Cookie'].start_with?("initial_path=%2Fhtml%2F; path=/; expires=")
-    end
-
-    it "renders when the doc exists and is enabled, and the request is from Googlebot" do
-      set_cookie('docs=html')
+    it "renders when the doc exists and the request is from Googlebot" do
       get '/html/', {}, 'HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +https://www.google.com/bot.html)'
       assert last_response.ok?
     end

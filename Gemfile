@@ -1,31 +1,24 @@
 source 'https://rubygems.org'
-ruby '3.4.8'
+ruby '4.0.10'
 
 gem 'activesupport', require: false
-gem 'html-pipeline', '~> 2.14.3'
+gem 'html-pipeline', '~> 2.14'
 gem 'nokogiri'
-gem 'pry-byebug'
 gem 'rake'
 gem 'terminal-table'
 gem 'thor'
 gem 'typhoeus'
-gem 'yajl-ruby', require: false
 
 group :app do
-  gem 'browser'
   gem 'chunky_png'
   gem 'erubi'
   gem 'dartsass-sprockets'
-  gem 'image_optim_pack', platforms: :ruby
-  gem 'image_optim'
-  gem 'rack-ssl-enforcer'
+  gem 'puma'
   gem 'rack'
   gem 'rss'
-  gem 'sinatra-contrib'
   gem 'sinatra'
   gem 'sprockets-helpers'
   gem 'sprockets'
-  gem 'puma'
 end
 
 group :production do
@@ -35,17 +28,22 @@ end
 
 group :development do
   gem 'better_errors'
+  gem 'pry-byebug'
+  gem 'sinatra-contrib'
 end
 
 group :docs do
-  gem 'progress_bar', require: false
+  gem 'image_optim_pack', platforms: :ruby
+  gem 'image_optim'
+  gem 'katex', '~> 0.11', require: false
+  gem 'kramdown'
+  gem 'kramdown-parser-gfm'
   gem 'redcarpet'
-  gem 'tty-pager', require: false
-  gem 'unix_utils', require: false
 end
 
 group :test do
   gem 'minitest'
+  gem 'ostruct'
   gem 'rack-test', require: false
   gem 'rr', require: false
   gem 'simplecov', require: false
@@ -55,3 +53,5 @@ if ENV['SELENIUM'] == '1'
   gem 'capybara'
   gem 'selenium-webdriver'
 end
+
+gem "webrick", "~> 1.9"

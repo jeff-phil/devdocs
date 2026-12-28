@@ -29,6 +29,11 @@ module Docs
       Licensed under the Apache License 2.0.
     HTML
 
+    version '13' do
+      self.release = '13.0.0'
+      self.base_url = 'https://cordova.apache.org/docs/en/latest/'
+    end
+
     version '9' do
       self.release = '9.0.0'
       self.base_url = "https://cordova.apache.org/docs/en/#{self.version}.x/"
@@ -50,13 +55,7 @@ module Docs
     end
 
     def get_latest_version(opts)
-      doc = fetch_doc('https://cordova.apache.org/docs/en/latest/', opts)
-
-      label = doc.at_css('#versionDropdown').content.strip
-      version = label.scan(/([0-9.]+)/)[0][0]
-      version = version[0...-1] if version.end_with?('.')
-
-      version
+      get_npm_version('cordova', opts)
     end
   end
 end

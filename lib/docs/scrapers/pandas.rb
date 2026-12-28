@@ -19,7 +19,7 @@ module Docs
     HTML
 
     version '3' do
-      self.release = '3.0.8'
+      self.release = '3.1.1'
       self.base_url = "https://pandas.pydata.org/pandas-docs/version/#{self.release}/"
 
       html_filters.push 'pandas/clean_html', 'pandas/entries'
@@ -167,6 +167,13 @@ module Docs
 
     def get_latest_version(opts)
       get_latest_github_release('pandas-dev', 'pandas', opts)
+    end
+
+    private
+
+    def download_source
+      # The archives are published per minor version rather than per release.
+      download_and_extract("https://pandas.pydata.org/pandas-docs/version/#{self.class.release[/\A\d+\.\d+/]}/pandas.zip")
     end
   end
 end

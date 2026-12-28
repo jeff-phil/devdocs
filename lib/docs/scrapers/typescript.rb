@@ -34,12 +34,8 @@ module Docs
     HTML
 
     version do
-      self.release = '6.0.3'
+      self.release = '7.1.2'
       self.base_url = 'https://www.typescriptlang.org/'
-    end
-
-    version '5.1' do
-      self.release = '5.1.3'
     end
 
     def get_latest_version(opts)

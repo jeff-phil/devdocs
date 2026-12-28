@@ -51,6 +51,8 @@ module Docs
       def get_name
         if type.start_with?('Tutorial')
           "#{heading_level}. #{base_name}"
+        elsif slug.start_with?('infoschema-')
+          "information_schema.#{base_name}"
         elsif %w(Overview Introduction).include?(base_name)
           result[:pg_chapter_name]
         elsif PREPEND_TYPES.include?(type) || type.start_with?('Internals')
@@ -86,6 +88,10 @@ module Docs
       end
 
       def additional_entries
+        if slug == 'information-schema'
+          return [base_name, 'information_schema'].map { |name| [name, nil, result[:pg_chapter_name]] }
+        end
+
         return [] if skip_additional_entries?
         return config_additional_entries if type && type.include?('Configuration')
         return data_types_additional_entries if type == 'Data Types'
@@ -104,12 +110,18 @@ module Docs
           entries.concat get_custom_entries('.table td:first-child > p:first-child > code.function')
         else
           if type && type.start_with?('Functions')
-            entries.concat get_custom_entries('> .table td:first-child > code.literal:first-child')
-            entries.concat get_custom_entries('> .table td:first-child > code.function:first-child')
-            entries.concat get_custom_entries('> .table td:first-child > code:not(.literal):first-child + code.literal')
-            entries.concat get_custom_entries('> .table td:first-child > p:first-child > code.literal:first-child')
-            entries.concat get_custom_entries('> .table td:first-child > p > code.function:first-child')
-            entries.concat get_custom_entries('> .table td:first-child > p > code:not(.literal):first-child + code.literal')
+            entries.concat get_function_table_entries('code.literal:first-child')
+            entries.concat get_function_table_entries('code.function:first-child')
+            entries.concat get_function_table_entries('code:not(.literal):first-child + code.literal')
+            entries.concat get_function_table_entries('p:first-child > code.literal:first-child')
+            entries.concat get_function_table_entries('p > code.function:first-child')
+            entries.concat get_function_table_entries('p > code:not(.literal):first-child + code.literal')
+            # Since 13, the tables have a single column holding one
+            # .func_signature paragraph per signature, next to the description
+            # and example paragraphs.
+            entries.concat get_custom_entries('td.func_table_entry > p.func_signature > code.function:first-child')
+            entries.concat get_custom_entries('td.func_table_entry > p.func_signature > code.literal:first-child')
+            entries.concat get_custom_entries('td.func_table_entry > p.func_signature > code:not(.literal):not(.function):first-child + code.literal')
             if slug == 'functions-comparison' && !at_css('#FUNCTIONS-COMPARISON-PRED-TABLE') # before 9.6
               entries.concat %w(IS NULL BETWEEN DISTINCT\ FROM).map { |name| ["#{self.name}: #{name}"] }
             end
@@ -185,6 +197,8 @@ module Docs
         name.remove! 'Using '
         name.remove! %r{\AThe }
         name.remove! ' (Common Table Expressions)'
+        # Long identifiers hold zero-width spaces as line break opportunities.
+        name.remove! "\u200B"
         name
       end
 
@@ -198,13 +212,25 @@ module Docs
         end
       end
 
-      def get_custom_entries(selector)
-        css(selector).each_with_object([]) do |node, entries|
+      # Function and operator tables sit at the top level of the page or, since
+      # 12, one section deep. Tables nested deeper are something else, e.g. the
+      # regular expression atom/quantifier/escape tables of functions-matching.
+      FUNCTION_TABLE_SCOPES = ['> .table', '> .sect2 > .table']
+
+      def get_function_table_entries(selector)
+        get_custom_entries(*FUNCTION_TABLE_SCOPES.map do |scope|
+          "#{scope} td:first-child:not(.func_table_entry) > #{selector}"
+        end)
+      end
+
+      def get_custom_entries(*selectors)
+        css(*selectors).each_with_object([]) do |node, entries|
           name = node.content
           name.remove! %r{\(.*?\)}m
           name.remove! %r{\[.*?\]}m
           name.squeeze! ' '
           name.remove! %r{\([^\)]*\z} # bug fix: json_populate_record
+          name.strip!
           name = '||' if name.include? ' || '
           id = name.gsub(/[^a-zA-Z0-9\-_]/) { |char| char.ord }
           id = id.parameterize

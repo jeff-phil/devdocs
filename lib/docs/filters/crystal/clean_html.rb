@@ -2,6 +2,7 @@ module Docs
   class Crystal
     class CleanHtmlFilter < Filter
       def call
+        css('a:contains("Edit this page")').remove
         current_url.path.start_with?('/reference/') ? book : api
         doc
       end
@@ -10,6 +11,8 @@ module Docs
         @doc = at_css('main article')
 
         css('.headerlink').remove
+
+        css('.md-icon[title="Edit this page"]').remove
 
         css('pre > code').each do |node|
           node.parent['data-language'] = 'crystal'

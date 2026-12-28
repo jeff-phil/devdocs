@@ -5,7 +5,7 @@ module Docs
 
     self.name = 'PHP'
     self.type = 'php'
-    self.release = '8.5'
+    self.release = '8.6'
     self.base_url = 'https://www.php.net/manual/en/'
     self.root_path = 'index.html'
     self.initial_paths = %w(
@@ -62,7 +62,7 @@ module Docs
     options[:skip_patterns] = [/mysqlnd/, /xdevapi/i]
 
     options[:attribution] = <<-HTML
-      &copy; 1997&ndash;2025 The PHP Documentation Group<br>
+      &copy; 1997&ndash;2026 The PHP Documentation Group<br>
       Licensed under the Creative Commons Attribution License v3.0 or later.
     HTML
 
@@ -71,5 +71,15 @@ module Docs
       doc.at_css('table > tbody > .stable:last-of-type > td > a').content.strip
     end
 
+    private
+
+    def archive_url
+      'https://www.php.net/distributions/manual/php_manual_en.tar.gz'
+    end
+
+    def download_source
+      # The archive expands to a single directory holding the chunked XHTML manual.
+      download_and_extract(archive_url, 'php-chunked-xhtml')
+    end
   end
 end
