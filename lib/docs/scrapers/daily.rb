@@ -11,7 +11,7 @@ module Docs
 
     options[:root_title] = 'Daily'
 
-    options[:container] = '#main'
+    options[:container] = 'root'
     options[:attribution] = 'Daily.co'
     options[:skip] = [
       /pricing/,

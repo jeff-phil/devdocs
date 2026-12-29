@@ -106,7 +106,7 @@ while read -r dir; do
     for file in "$dir"/*.html; do
         [ -e "$file" ] || continue
         
-        filename=$(basename "$file" .html)
+        filename="$(basename "$file" .html)"
         output_file="$target_dir/$filename.md"
         
         if [ -z "$rel_path" ]; then
